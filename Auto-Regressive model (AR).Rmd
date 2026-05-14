@@ -1,0 +1,129 @@
+---
+title: "Auto-Regressive Model"
+author: "Group1"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+
+
+
+# d) ADF Test for Stationarity
+```{r}
+# Install if needed
+#install.packages("tseries")
+library(tseries)
+
+# Example dataset (built-in)
+ts_data <- sunspot.year
+
+# Plot series
+plot(ts_data, main="Time Series")
+
+# ADF Test
+adf_test <- adf.test(ts_data)
+
+print(adf_test)
+
+# Decision
+if(adf_test$p.value < 0.05){
+  print("Series is Stationary")
+} else {
+  print("Series is NOT Stationary")
+}
+```
+
+Augmented Dickey-Fuller (ADF) the null hypothesis that the series has a unit root (it's non-stationary). This particular series has a p-value of 0.01 and is less than 0.05 thus we reject the null hypothesis (series is stationary). AR models need a series to be stationary.
+From the graph it is clear that the activity fluctuates up and down in cycles but no clear upward or downward trend.
+
+
+
+# e(i) ACF and PACF
+```{r}
+acf(ts_data, main="ACF Plot")
+pacf(ts_data, main="PACF Plot")
+```
+The ACF (Autocorrelation Function) shows how much the series correlates with its own past values at each lag. From the graph it shows a slow decay (tail off) which is an indicator of an autoregressive model.
+
+The PACF (Partial Autocorrelation Function) shows the direct relationship between the series and a specific lag, after removing the influence of all lags in between. PACF spikes at lag one and lag two then drops sharply after lag two. 
+
+
+# (ii). Based on the ACF and PACF plots, identify a suitable AR(p) model
+A suitable AR(p) model is AR(2) model. From PACF there is a sharp drop after lag two indicating and AR(2)
+
+# (iii).Fit the AR model and report the estimated parameters
+
+```{r}
+model_ar2 <- arima(ts_data, order=c(2,0,0))
+model_ar2
+```
+# Extracting Parameters
+```{r}
+model_ar2$coef
+```
+Xₜ =1.3886Xₜ₋₁-0.6906Xₜ₋₂ + εₜ
+
+Breaking this down:
+
+The positive AR(1) coefficient (1.3886) tells us that if sunspot activity was high last year, it tends to remain high this year. There's persistence.
+
+The negative AR(2) coefficient (-0.6906) creates a 'correction' effect - extremely high activity two years ago tends to predict slightly lower activity now.
+
+Both coefficients are statistically significant (standard errors are small relative to the coefficients)."
+
+
+# (iv). Suggest and fit two more models and select the best based on evaluation and accuracy 
+# measures. (Use RMSE, AIC,BIC values )
+
+# AR(1)
+```{r}
+model_ar1 <- arima(ts_data, order=c(1,0,0))
+```
+
+
+# AR(3)
+```{r}
+model_ar3 <- arima(ts_data, order=c(3,0,0))
+```
+
+# Evaluation
+```{r}
+rmse <- function(actual, predicted){
+  sqrt(mean((actual - predicted)^2))
+}
+
+# Predictions (fitted values)
+pred_ar1 <- ts_data - residuals(model_ar1)
+pred_ar2 <- ts_data - residuals(model_ar2)
+pred_ar3 <- ts_data - residuals(model_ar3)
+
+# RMSE
+rmse_ar1 <- rmse(ts_data, pred_ar1)
+rmse_ar2 <- rmse(ts_data, pred_ar2)
+rmse_ar3 <- rmse(ts_data, pred_ar3)
+
+# Results
+cat("AR(1): RMSE =", rmse_ar1, "AIC =", AIC(model_ar1), "BIC =", BIC(model_ar1), "\n")
+cat("AR(2): RMSE =", rmse_ar2, "AIC =", AIC(model_ar2), "BIC =", BIC(model_ar2), "\n")
+cat("AR(3): RMSE =", rmse_ar3, "AIC =", AIC(model_ar3), "BIC =", BIC(model_ar3), "\n")
+```
+AR(1) has an RMSE of 22.65 - meaning its predictions are off by about 23 sunspots on average. Its AIC and BIC are both high, around 2630 and 2641.
+
+AR(2) performs much better! The RMSE drops to 16.54 - that's a 27% improvement in accuracy just by adding one more lag.
+The AIC drops dramatically to 2452, and BIC to 2467.
+
+AR(3) shows a tiny improvement in RMSE - 16.44 versus 16.54, basically negligible. But look closely at the BIC - it
+actually increases from 2467 to 2469.
+
+Here's why that matters:
+
+BIC penalizes extra parameters more heavily than AIC
+
+The fact that BIC goes up for AR(3) tells us that adding the third lag doesn't justify the complexity
+
+We're getting virtually the same accuracy but with a more complicated model
+
+Conclusion: AR(2) is our winner. It captures almost all the predictive power of AR(3) but with fewer parameters - making
+it more reliable for forecasting new data."
+
+
